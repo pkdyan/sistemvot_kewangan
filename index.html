@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ms">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Vot Cloud - PKD Yan</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --sidebar-width: 260px;
+            --primary-bg: #f8fafc;
+            --sidebar-bg: #0f172a;
+            --accent-color: #3b82f6;
+            --text-main: #1e293b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-main);
+            overflow-x: hidden;
+            font-size: 0.85rem;
+        }
+
+        /* --- Login Screen --- */
+        #loginScreen {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        .login-card {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        /* --- Sidebar Styles --- */
+        #sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background-color: var(--sidebar-bg);
+            color: white;
+            transition: all 0.3s;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+        }
+
+        .nav-menu {
+            padding: 1rem 0;
+            flex-grow: 1;
+        }
+
+        .nav-item-custom {
+            padding: 0.8rem 1.5rem;
+            color: rgba(255, 255, 255, 0.7);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            transition: all 0.2s;
+            cursor: pointer;
+            border-left: 4px solid transparent;
+        }
+
+        .nav-item-custom:hover, .nav-item-custom.active {
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+            border-left-color: var(--accent-color);
+        }
+
+        .nav-item-custom i {
+            width: 25px;
+            margin-right: 10px;
+        }
+
+        /* --- Main Content --- */
+        #mainApp {
+            margin-left: var(--sidebar-width);
+            padding: 2rem;
+            transition: all 0.3s;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        /* --- Dashboard Cards --- */
+        .stat-card {
+            border: none;
+            border-radius: 1rem;
+            padding: 1.25rem;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .bg-blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
+        .bg-indigo { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); }
+        .bg-green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .bg-red { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+
+        .stat-card .label { font-size: 0.75rem; opacity: 0.9; font-weight: 600; text-transform: uppercase; }
+        .stat-card .value { font-size: 1.35rem; font-weight: 700; margin: 0.4rem 0; }
+
+        /* --- Table Styling --- */
+        .table-container {
+            background: white;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .table thead th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.025em;
+            padding: 0.75rem;
+            border: 1px solid #e2e8f0;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .table tbody td {
+            padding: 0.75rem;
+            vertical-align: middle;
+            border: 1px solid #f1f5f9;
+        }
+
+        .text-amount { text-align: right; font-family: 'Courier New', Courier, monospace; font-weight: 600; }
+        .progress { height: 6px; border-radius: 10px; }
+
+        /* --- Utility --- */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        @media (max-width: 992px) {
+            #sidebar { left: -100%; }
+            #mainApp { margin-left: 0; }
+            body.sidebar-open #sidebar { left: 0; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loader" class="loading-overlay">
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div class="mt-2 fw-bold" id="loaderMsg">Memproses...</div>
+        </div>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen">
+        <div class="login-card">
+            <div class="text-center mb-4">
+                <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px; font-size: 2rem;">
+                    <i class="fas fa-university"></i>
+                </div>
+                <h3 class="fw-bold">Sistem Vot Cloud</h3>
+                <p class="text-muted">Pejabat Kesihatan Daerah Yan</p>
+            </div>
+            <form onsubmit="handleLogin(event)">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Kata Laluan Admin</label>
+                    <input type="password" id="adminPass" class="form-control form-control-lg" placeholder="••••••••" required>
+                </div>
+                <div id="loginError" class="alert alert-danger p-2 small mb-3" style="display:none;">
+                    <i class="fas fa-exclamation-circle me-1"></i> Kata laluan salah!
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow">LOG MASUK</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div id="sidebar" style="display:none;">
+        <div class="sidebar-header">
+            <h5 class="mb-0 fw-bold">SISTEM VOT</h5>
+            <small class="opacity-75">PKD YAN - KEDAH</small>
+        </div>
+        <div class="nav-menu">
+            <div class="nav-item-custom active" onclick="switchTab('dashboard', this)">
+                <i class="fas fa-chart-pie"></i> Ringkasan Prestasi
+            </div>
+            <div class="nav-item-custom" onclick="switchTab('transaction', this)">
+                <i class="fas fa-file-invoice-dollar"></i> Transaksi & LO
+            </div>
+            <div class="nav-item-custom" onclick="switchTab('settings', this)">
+                <i class="fas fa-database"></i> Tetapan Kod Vot
+            </div>
+        </div>
+        <div class="p-3 mt-auto border-top border-secondary border-opacity-25">
+            <button class="btn btn-outline-danger btn-sm w-100" onclick="handleLogout()">
+                <i class="fas fa-power-off me-2"></i> Log Keluar
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <main id="mainApp" style="display:none;">
+        <div class="page-header">
+            <div>
+                <h3 id="pageTitle" class="fw-bold m-0 text-dark">Dashboard Prestasi Semasa</h3>
+                <small class="text-muted">Memantau perbelanjaan mengurus Pejabat Kesihatan Daerah Yan</small>
+            </div>
+            <div>
+                <button class="btn btn-white border shadow-sm btn-sm" onclick="loadData()">
+                    <i class="fas fa-sync-alt me-1"></i> Kemaskini Data
+                </button>
+            </div>
+        </div>
+
+        <!-- TABS CONTENT -->
+        <div id="dashboardSection">
+            <!-- Metric Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3">
+                    <div class="stat-card bg-blue">
+                        <div class="label">Peruntukan Dipinda</div>
+                        <div class="value" id="cardBersih">RM 0.00</div>
+                        <i class="fas fa-coins opacity-25 text-end fs-4"></i>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card bg-indigo">
+                        <div class="label">Belanja + Tanggungan</div>
+                        <div class="value" id="cardActual">RM 0.00</div>
+                        <i class="fas fa-shopping-cart opacity-25 text-end fs-4"></i>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card bg-red">
+                        <div class="label">Baki Peruntukan</div>
+                        <div class="value" id="cardBaki">RM 0.00</div>
+                        <i class="fas fa-balance-scale opacity-25 text-end fs-4"></i>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card bg-green">
+                        <div class="label">Peratus Belanja</div>
+                        <div class="value" id="cardPerc">0%</div>
+                        <i class="fas fa-chart-line opacity-25 text-end fs-4"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <h6 class="fw-bold mb-3 text-secondary text-uppercase"><i class="fas fa-list-alt me-2"></i>Prestasi Perbelanjaan Mengurus 2025</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm">
+                        <thead>
+                            <tr>
+                                <th rowspan="2">Aktiviti</th>
+                                <th rowspan="2">Kod OS</th>
+                                <th rowspan="2">Keterangan</th>
+                                <th colspan="3">Peruntukan (RM)</th>
+                                <th colspan="3">Belanja & Tanggungan (RM)</th>
+                                <th rowspan="2">Baki Semasa (RM)</th>
+                                <th rowspan="2">%</th>
+                            </tr>
+                            <tr>
+                                <th>Asal</th>
+                                <th>+/-</th>
+                                <th>Dipinda</th>
+                                <th>Belanja</th>
+                                <th>Tanggungan</th>
+                                <th>Jumlah</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashBody"></tbody>
+                        <tfoot class="fw-bold table-light" id="dashFoot"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TRANSACTION SECTION -->
+        <div id="transactionSection" style="display:none;">
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <div class="table-container shadow-sm">
+                        <h6 class="fw-bold mb-3"><i class="fas fa-plus-circle text-primary me-2"></i>Tambah Rekod Vot</h6>
+                        <form onsubmit="addTransaction(event)">
+                            <div class="mb-2">
+                                <label class="small fw-bold">Tarikh</label>
+                                <input type="date" class="form-control form-control-sm" id="tDate" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="small fw-bold">No. Rujukan (Waran/LO/Baucar)</label>
+                                <input type="text" class="form-control form-control-sm" id="tRef" placeholder="CTH: LO-2025-001" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="small fw-bold">Keterangan</label>
+                                <textarea class="form-control form-control-sm" id="tDesc" rows="2" placeholder="Tujuan..." required></textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="small fw-bold">Objek Sebagai (Vot)</label>
+                                <select class="form-select form-select-sm" id="tOS" required></select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="small fw-bold">Jenis Transaksi</label>
+                                <select class="form-select form-select-sm" id="tType" required>
+                                    <option value="" disabled selected>- Pilih Jenis -</option>
+                                    <option value="ALLOC_ADD">➕ Terima Peruntukan (Waran)</option>
+                                    <option value="ALLOC_SUB">➖ Tarik Peruntukan</option>
+                                    <option value="LIAB_ADD">🔒 Komitmen LO (Tanggungan)</option>
+                                    <option value="PAY_LO">✅ Pembayaran LO (Tunggakan -> Belanja)</option>
+                                    <option value="EXP_DIRECT">💸 Belanja Terus (Tunai/Baucar)</option>
+                                    <option value="LIAB_CANCEL">❌ Pembatalan LO</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="small fw-bold">Amaun (RM)</label>
+                                <input type="number" step="0.01" class="form-control" id="tAmount" placeholder="0.00" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">SIMPAN TRANSAKSI</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-lg-8">
+                    <div class="table-container shadow-sm">
+                        <h6 class="fw-bold mb-3">Sejarah Transaksi Terkini</h6>
+                        <div class="table-responsive" style="max-height: 550px;">
+                            <table class="table table-sm table-striped small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Tarikh</th>
+                                        <th>Rujukan</th>
+                                        <th>OS</th>
+                                        <th>Jenis</th>
+                                        <th class="text-end">Amaun (RM)</th>
+                                        <th class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SETTINGS SECTION -->
+        <div id="settingsSection" style="display:none;">
+            <div class="table-container mb-4">
+                <h6 class="fw-bold mb-3 text-primary"><i class="fas fa-folder-plus me-2"></i>Daftar Kod OS Baru</h6>
+                <div class="row g-2">
+                    <div class="col-md-2"><input type="number" id="newCode" class="form-control form-control-sm" placeholder="Kod Vot (cth: 21000)"></div>
+                    <div class="col-md-3"><input type="text" id="newName" class="form-control form-control-sm" placeholder="Nama Vot"></div>
+                    <div class="col-md-3"><input type="text" id="newActivity" class="form-control form-control-sm" placeholder="Aktiviti (cth: Perubatan)"></div>
+                    <div class="col-md-2"><input type="number" id="newAlloc" class="form-control form-control-sm" placeholder="Peruntukan Asal (RM)"></div>
+                    <div class="col-md-2"><button class="btn btn-success btn-sm w-100 fw-bold" onclick="addVot()"><i class="fas fa-plus me-1"></i> TAMBAH</button></div>
+                </div>
+            </div>
+            <div class="table-container">
+                <h6 class="fw-bold mb-3">Senarai Kod Vot Sedia Ada</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle table-sm">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Kod</th>
+                                <th>Nama Vot</th>
+                                <th>Aktiviti</th>
+                                <th class="text-end">Peruntukan Asal (RM)</th>
+                                <th class="text-center">Padam</th>
+                            </tr>
+                        </thead>
+                        <tbody id="votBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const ADMIN_PASSWORD = "admin123";
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx9lmC6XmG_nooAMPApavoF0G5tcTE0e3F84cNmimzXf2amZkoJKu-9kKEW9PjUG_4u2w/exec";
+
+        let vots = [];
+        let transactions = [];
+
+        // --- AUTH LOGIC ---
+        function handleLogin(e) {
+            e.preventDefault();
+            const pass = document.getElementById('adminPass').value;
+            if (pass === ADMIN_PASSWORD) {
+                sessionStorage.setItem('isLoggedIn', 'true');
+                showApp();
+                loadData();
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+                document.getElementById('adminPass').value = '';
+            }
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('isLoggedIn');
+            location.reload();
+        }
+
+        function showApp() {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('sidebar').style.display = 'flex';
+            document.getElementById('mainApp').style.display = 'block';
+        }
+
+        // --- NAVIGATION ---
+        function switchTab(tab, el) {
+            document.querySelectorAll('.nav-item-custom').forEach(item => item.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('dashboardSection').style.display = (tab === 'dashboard') ? 'block' : 'none';
+            document.getElementById('transactionSection').style.display = (tab === 'transaction') ? 'block' : 'none';
+            document.getElementById('settingsSection').style.display = (tab === 'settings') ? 'block' : 'none';
+            const titles = { 'dashboard': 'Dashboard Prestasi Semasa', 'transaction': 'Transaksi & Buku Vot', 'settings': 'Tetapan Kod Vot' };
+            document.getElementById('pageTitle').innerText = titles[tab];
+        }
+
+        // --- DATA LOGIC ---
+        function showLoading(msg) {
+            document.getElementById('loaderMsg').innerText = msg;
+            document.getElementById('loader').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loader').style.display = 'none';
+        }
+
+        function loadData() {
+            showLoading("Mengambil data Google Sheet...");
+            fetch(SCRIPT_URL + "?action=read")
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        vots = data.vots.sort((a, b) => a.code - b.code);
+                        transactions = data.transactions.reverse();
+                        renderVots();
+                        renderTransactions();
+                        calculateDashboard();
+                    }
+                    hideLoading();
+                })
+                .catch(err => {
+                    console.error(err);
+                    hideLoading();
+                });
+        }
+
+        function addTransaction(e) {
+            e.preventDefault();
+            const payload = {
+                id: Date.now(),
+                date: document.getElementById('tDate').value,
+                ref: document.getElementById('tRef').value.toUpperCase(),
+                desc: document.getElementById('tDesc').value,
+                os: document.getElementById('tOS').value,
+                type: document.getElementById('tType').value,
+                amount: document.getElementById('tAmount').value
+            };
+            showLoading("Menyimpan rekod...");
+            fetch(SCRIPT_URL + "?action=addTrans", { method: 'POST', body: JSON.stringify(payload) })
+                .then(() => {
+                    document.getElementById('tRef').value = '';
+                    document.getElementById('tDesc').value = '';
+                    document.getElementById('tAmount').value = '';
+                    loadData();
+                });
+        }
+
+        function addVot() {
+            const payload = {
+                code: document.getElementById('newCode').value,
+                name: document.getElementById('newName').value,
+                activity: document.getElementById('newActivity').value,
+                original: document.getElementById('newAlloc').value
+            };
+            if (!payload.code) return;
+            showLoading("Daftar Vot baru...");
+            fetch(SCRIPT_URL + "?action=addVot", { method: 'POST', body: JSON.stringify(payload) })
+                .then(() => {
+                    document.getElementById('newCode').value = '';
+                    document.getElementById('newName').value = '';
+                    document.getElementById('newActivity').value = '';
+                    document.getElementById('newAlloc').value = '';
+                    loadData();
+                });
+        }
+
+        function deleteTrans(id) {
+            if (!confirm("Padam transaksi ini secara kekal?")) return;
+            showLoading("Memadam...");
+            fetch(SCRIPT_URL + "?action=deleteTrans&id=" + id).then(() => loadData());
+        }
+
+        function deleteVot(code) {
+            if (!confirm("Padam kod Vot? Sila pastikan tiada transaksi aktif.")) return;
+            showLoading("Memadam...");
+            fetch(SCRIPT_URL + "?action=deleteVot&code=" + code).then(() => loadData());
+        }
+
+        // --- RENDERING ---
+        function renderVots() {
+            const sel = document.getElementById('tOS');
+            sel.innerHTML = '<option value="" disabled selected>- Pilih OS -</option>';
+            vots.forEach(v => sel.innerHTML += `<option value="${v.code}">${v.code} - ${v.name}</option>`);
+
+            const tb = document.getElementById('votBody');
+            tb.innerHTML = '';
+            vots.forEach(v => {
+                tb.innerHTML += `<tr>
+                    <td class="fw-bold">${v.code}</td>
+                    <td>${v.name}</td>
+                    <td><span class="badge bg-light text-dark border">${v.activity}</span></td>
+                    <td class="text-end text-amount">${fmtMoney(v.original)}</td>
+                    <td class="text-center"><button class="btn btn-outline-danger btn-sm p-1" onclick="deleteVot(${v.code})"><i class="fas fa-trash-alt"></i></button></td>
+                </tr>`;
+            });
+        }
+
+        function renderTransactions() {
+            const tb = document.getElementById('transBody');
+            tb.innerHTML = '';
+            const labels = { 'ALLOC_ADD': 'Terima Waran', 'ALLOC_SUB': 'Tarik Balik', 'LIAB_ADD': 'LO Baru', 'PAY_LO': 'Bayaran LO', 'EXP_DIRECT': 'Belanja Terus', 'LIAB_CANCEL': 'Batal LO' };
+
+            transactions.forEach(t => {
+                tb.innerHTML += `<tr>
+                    <td>${t.date}</td>
+                    <td class="fw-bold">${t.ref}</td>
+                    <td>${t.os}</td>
+                    <td><span class="small opacity-75">${labels[t.type] || t.type}</span></td>
+                    <td class="text-end text-amount text-primary">${fmtMoney(t.amount)}</td>
+                    <td class="text-center"><button class="btn btn-link text-danger p-0" onclick="deleteTrans(${t.id})"><i class="fas fa-times-circle"></i></button></td>
+                </tr>`;
+            });
+        }
+
+        function calculateDashboard() {
+            const tb = document.getElementById('dashBody');
+            tb.innerHTML = '';
+            let sumOriginal = 0, sumPindaan = 0, sumDipinda = 0, sumBelanja = 0, sumLiab = 0, sumActual = 0, sumBaki = 0;
+
+            vots.forEach(v => {
+                const trans = transactions.filter(t => t.os == v.code);
+                let added = 0, exp = 0, liab = 0;
+
+                trans.forEach(t => {
+                    const amt = parseFloat(t.amount);
+                    if (t.type === 'ALLOC_ADD') added += amt;
+                    if (t.type === 'ALLOC_SUB') added -= amt;
+                    if (t.type === 'LIAB_ADD') liab += amt;
+                    if (t.type === 'PAY_LO') { exp += amt; liab -= amt; }
+                    if (t.type === 'EXP_DIRECT') exp += amt;
+                    if (t.type === 'LIAB_CANCEL') liab -= amt;
+                });
+
+                const original = parseFloat(v.original);
+                const dipinda = original + added;
+                const totalActual = exp + liab;
+                const baki = dipinda - totalActual;
+                const perc = dipinda > 0 ? (totalActual / dipinda) * 100 : 0;
+
+                sumOriginal += original; sumPindaan += added; sumDipinda += dipinda; 
+                sumBelanja += exp; sumLiab += liab; sumActual += totalActual; sumBaki += baki;
+
+                tb.innerHTML += `<tr>
+                    <td><small>${v.activity || '-'}</small></td>
+                    <td class="fw-bold text-primary">${v.code}</td>
+                    <td><small>${v.name}</small></td>
+                    <td class="text-end text-amount">${fmtMoney(original)}</td>
+                    <td class="text-end text-amount ${added >= 0 ? 'text-success' : 'text-danger'}">${fmtMoney(added)}</td>
+                    <td class="text-end text-amount fw-bold bg-light">${fmtMoney(dipinda)}</td>
+                    <td class="text-end text-amount text-danger">${fmtMoney(exp)}</td>
+                    <td class="text-end text-amount text-warning text-dark">${fmtMoney(liab)}</td>
+                    <td class="text-end text-amount fw-bold">${fmtMoney(totalActual)}</td>
+                    <td class="text-end text-amount ${baki < 0 ? 'text-danger' : 'text-success'}" style="font-size: 1rem;">${fmtMoney(baki)}</td>
+                    <td>
+                        <div class="d-flex align-items-center" style="min-width: 60px;">
+                            <div class="progress w-100 me-1">
+                                <div class="progress-bar ${perc > 95 ? 'bg-danger' : 'bg-primary'}" role="progressbar" style="width: ${perc}%"></div>
+                            </div>
+                            <span style="font-size: 0.65rem;">${perc.toFixed(0)}%</span>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+
+            // Update Cards
+            document.getElementById('cardBersih').innerText = 'RM ' + fmtMoney(sumDipinda);
+            document.getElementById('cardActual').innerText = 'RM ' + fmtMoney(sumActual);
+            document.getElementById('cardBaki').innerText = 'RM ' + fmtMoney(sumBaki);
+            const totalPerc = sumDipinda > 0 ? (sumActual / sumDipinda) * 100 : 0;
+            document.getElementById('cardPerc').innerText = totalPerc.toFixed(1) + '%';
+
+            document.getElementById('dashFoot').innerHTML = `<tr>
+                <td colspan="3" class="text-end">JUMLAH KESELURUHAN (RM):</td>
+                <td class="text-end text-amount">${fmtMoney(sumOriginal)}</td>
+                <td class="text-end text-amount">${fmtMoney(sumPindaan)}</td>
+                <td class="text-end text-amount">${fmtMoney(sumDipinda)}</td>
+                <td class="text-end text-amount">${fmtMoney(sumBelanja)}</td>
+                <td class="text-end text-amount">${fmtMoney(sumLiab)}</td>
+                <td class="text-end text-amount">${fmtMoney(sumActual)}</td>
+                <td class="text-end text-amount">${fmtMoney(sumBaki)}</td>
+                <td class="text-center">${totalPerc.toFixed(1)}%</td>
+            </tr>`;
+        }
+
+        function fmtMoney(n) {
+            const val = parseFloat(n) || 0;
+            return val.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            if (sessionStorage.getItem('isLoggedIn') === 'true') {
+                showApp();
+                loadData();
+            }
+            document.getElementById('tDate').valueAsDate = new Date();
+        });
+    </script>
+</body>
+
+</html>
